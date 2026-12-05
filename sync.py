@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import os
 
 import discord
 
@@ -6,6 +8,10 @@ from action_network import check_membership
 from database import deactivate_member, get_all_active_members, update_last_checked
 
 log = logging.getLogger(__name__)
+
+# Stop the weekly sync if more than this share of verified members (and more than MIN_LAPSE_LIMIT) would lapse at once
+MAX_LAPSE_SHARE = float(os.getenv("MAX_LAPSE_SHARE", "0.10"))
+MIN_LAPSE_LIMIT = int(os.getenv("MIN_LAPSE_LIMIT", "10"))
 
 LAPSE_MESSAGE = (
     "Hi! Your Boston DSA membership no longer appears to be active, "
@@ -25,21 +31,29 @@ async def run_sync(guild: discord.Guild, member_role: discord.Role, lapsed_role:
 
     removed = 0
     errors = 0
+    lapsed = []
 
+    # Check everyone first, change nothing yet
     for row in members:
         discord_id = row["discord_id"]
-        email = row["email"]
-
         try:
-            still_member = check_membership(email)
+            still_member = await asyncio.to_thread(check_membership, row["email"])
             update_last_checked(discord_id)
         except Exception as e:
-            log.error(f"AN API error for {discord_id} ({email}): {e}")
+            log.error(f"Membership check failed for {discord_id}: {type(e).__name__}")
             errors += 1
             continue
+        if not still_member:
+            lapsed.append(discord_id)
 
-        if still_member:
-            continue
+    # lots of lapses at once probably means the member check is down or the key is wrong, so dont change anything
+    limit = max(MIN_LAPSE_LIMIT, int(len(members) * MAX_LAPSE_SHARE))
+    if len(lapsed) > limit:
+        log.error(f"Weekly sync stopped: {len(lapsed)} of {len(members)} members would lapse "
+                  f"(limit {limit}). Nothing was changed.")
+        return 0, errors + len(lapsed)
+
+    for discord_id in lapsed:
 
         # Membership lapsed — remove role and notify
         guild_member = guild.get_member(int(discord_id))
@@ -61,7 +75,7 @@ async def run_sync(guild: discord.Guild, member_role: discord.Role, lapsed_role:
 
         deactivate_member(discord_id)
         removed += 1
-        log.info(f"Removed DSA Member role from {discord_id} ({email})")
+        log.info(f"Removed DSA Member role from {discord_id}")
 
     log.info(f"Weekly sync complete — removed: {removed}, errors: {errors}")
     return removed, errors

@@ -1,7 +1,9 @@
 import sqlite3
 from contextlib import contextmanager
 
-DB_PATH = "members.db"
+import os
+
+DB_PATH = os.getenv("DB_PATH", "members.db")
 
 
 def init_db():
@@ -29,7 +31,12 @@ def get_conn():
 
 
 def add_member(discord_id: str, email: str):
+    email = email.strip().lower()
     with get_conn() as conn:
+        # an email can only be linked once, so drop any old inactive link to it
+        conn.execute(
+            "DELETE FROM members WHERE email = ? AND discord_id != ? AND is_active = 0", (email, discord_id)
+        )
         conn.execute("""
             INSERT INTO members (discord_id, email, is_active)
             VALUES (?, ?, 1)
@@ -64,7 +71,7 @@ def deactivate_member(discord_id: str):
 def get_member_by_email(email: str):
     with get_conn() as conn:
         return conn.execute(
-            "SELECT * FROM members WHERE email = ? AND is_active = 1", (email,)
+            "SELECT * FROM members WHERE email = ? AND is_active = 1", (email.strip().lower(),)
         ).fetchone()
 
 
