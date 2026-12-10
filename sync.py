@@ -4,7 +4,7 @@ import os
 
 import discord
 
-from action_network import check_membership
+from solidarity_tech import check_membership
 from database import deactivate_member, get_all_active_members, update_last_checked
 
 log = logging.getLogger(__name__)

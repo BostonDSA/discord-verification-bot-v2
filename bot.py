@@ -9,7 +9,7 @@ from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
-from action_network import check_membership
+from solidarity_tech import check_membership
 from database import add_member, deactivate_member, get_member, get_member_by_email, init_db
 from email_verification import generate_and_send, has_pending, verify_code
 from sync import run_sync
@@ -130,7 +130,7 @@ async def confirm(interaction: discord.Interaction, code: str):
     try:
         is_member = await asyncio.to_thread(check_membership, email)
     except Exception as e:
-        log.error(f"Action Network API error for discord_id={discord_id}: {e}")
+        log.error(f"Solidarity Tech API error for discord_id={discord_id}: {type(e).__name__}")
         await interaction.followup.send(
             "Could not check your membership status right now. Please try again later.",
             ephemeral=True,
