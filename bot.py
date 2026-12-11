@@ -1,14 +1,15 @@
 import logging
 import os
+import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 
 import discord
 from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
-from action_network import check_membership
+from solidarity_tech import check_membership
 from database import add_member, deactivate_member, get_member, get_member_by_email, init_db
 from email_verification import generate_and_send, has_pending, verify_code
 from sync import run_sync
@@ -58,6 +59,7 @@ async def on_ready():
 async def verify(interaction: discord.Interaction, email: str):
     await interaction.response.defer(ephemeral=True)
     discord_id = str(interaction.user.id)
+    email = email.strip().lower()
 
     if not EMAIL_RE.match(email):
         await interaction.followup.send(
@@ -91,7 +93,7 @@ async def verify(interaction: discord.Interaction, email: str):
         return
 
     try:
-        generate_and_send(discord_id, email)
+        await asyncio.to_thread(generate_and_send, discord_id, email)
     except Exception as e:
         log.error(f"Failed to send verification email to discord_id={discord_id}: {e}")
         await interaction.followup.send(
@@ -126,9 +128,9 @@ async def confirm(interaction: discord.Interaction, code: str):
         return
 
     try:
-        is_member = check_membership(email)
+        is_member = await asyncio.to_thread(check_membership, email)
     except Exception as e:
-        log.error(f"Action Network API error for discord_id={discord_id}: {e}")
+        log.error(f"Solidarity Tech API error for discord_id={discord_id}: {type(e).__name__}")
         await interaction.followup.send(
             "Could not check your membership status right now. Please try again later.",
             ephemeral=True,
@@ -239,9 +241,9 @@ async def lookup_error(interaction: discord.Interaction, error: app_commands.App
         )
 
 
-@tasks.loop(hours=24)
+@tasks.loop(time=time(12, 0, tzinfo=timezone.utc))
 async def weekly_sync():
-    # Run every Saturday at noon UTC (gives National's Friday data update time to propagate)
+    # Runs daily at noon UTC and does the check on Saturdays (gives National's Friday data update time to propagate)
     if datetime.now(timezone.utc).weekday() != 5:  # 5 = Saturday
         return
     guild = client.get_guild(GUILD_ID)

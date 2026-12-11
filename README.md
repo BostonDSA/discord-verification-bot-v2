@@ -1,6 +1,6 @@
 # Boston DSA Discord Verification Bot
 
-A Discord bot that verifies DSA membership status and automatically manages the **DSA Member** role on the Boston DSA Discord server. Membership is checked against our Action Network database. Verified members are re-checked weekly, and anyone whose membership has lapsed is moved to the **Lapsed Member** role and notified by DM.
+A Discord bot that verifies DSA membership status and automatically manages the **DSA Member** role on the Boston DSA Discord server. Membership is checked against our Solidarity Tech database. Verified members are re-checked weekly, and anyone whose membership has lapsed is moved to the **Lapsed Member** role and notified by DM.
 
 ---
 
@@ -11,12 +11,12 @@ A Discord bot that verifies DSA membership status and automatically manages the 
 1. A member runs `/verify` in Discord and provides their DSA email address
 2. The bot validates the email format, then sends a 6-digit verification code to that address
 3. The member runs `/confirm` with the code (expires in 10 minutes)
-4. The bot checks Action Network — if the `is_member` field is `"True"`, the **DSA Member** role is assigned
+4. The bot checks Solidarity Tech — if the `membership-status` field is "Member" or "Member in Good Standing", the **DSA Member** role is assigned
 5. The Discord ID and email are stored in a local database for future sync checks
 
 ### Weekly membership sync
 
-Every Saturday, the bot re-checks every verified member against Action Network. If a member's `is_member` field is no longer `"True"`:
+Every Saturday, the bot re-checks every verified member against Solidarity Tech. If a member's `membership-status` is no longer "Member" or "Member in Good Standing":
 
 - The **DSA Member** role is removed
 - The **Lapsed Member** role is assigned
@@ -82,7 +82,7 @@ Fill in all values in `.env`:
 |----------|-------------|
 | `DISCORD_TOKEN` | Bot token from the Discord Developer Portal |
 | `DISCORD_GUILD_ID` | Your Discord server ID |
-| `ACTION_NETWORK_API_KEY` | API key from the Action Network admin dashboard |
+| `SOLIDARITY_TECH_API_KEY` | API key from Solidarity Tech (Settings → API Keys) |
 | `SMTP_HOST` | SMTP server hostname (e.g. `smtp.gmail.com`) |
 | `SMTP_PORT` | SMTP port (typically `587` for TLS) |
 | `SMTP_USER` | Email account used to send verification codes |
@@ -150,7 +150,7 @@ journalctl -u dsa-bot -f
 - After 5 incorrect attempts, the pending verification is invalidated and the member must request a new code via `/verify`
 
 ### Email and identity protection
-- The bot validates email format before accepting input — malformed strings are rejected before reaching the Action Network API or email sender
+- The bot validates email format before accepting input — malformed strings are rejected before reaching the Solidarity Tech API or email sender
 - Each email address can only be linked to one Discord account at a time, preventing membership sharing
 - Email addresses are never written to logs — only Discord IDs appear in log output
 
@@ -163,7 +163,7 @@ journalctl -u dsa-bot -f
 ### Credentials
 - All secrets (bot token, API key, SMTP password) are stored in `.env`, which is excluded from version control via `.gitignore`
 - Never commit `.env` to the repository
-- Use the minimum necessary permissions for each credential: a read-only Action Network API key is sufficient if available
+- Use the minimum necessary permissions for each credential: a read-only Solidarity Tech API key is sufficient if available (not offered yet; a feature request is in)
 
 ### Mod access
 - The `/lookup` and `/unlink` commands are restricted to the **Moderator** role and return ephemeral responses (visible only to the mod who ran them)
@@ -175,7 +175,8 @@ journalctl -u dsa-bot -f
 | File | Purpose |
 |------|---------|
 | `bot.py` | Bot entry point — slash commands, role logic, weekly sync task |
-| `action_network.py` | Action Network API client — membership status checks |
+| `solidarity_tech.py` | Solidarity Tech API client — membership status checks |
+| `action_network.py` | Old Action Network client, no longer used |
 | `database.py` | SQLite store for Discord ID → email mappings |
 | `email_verification.py` | Generates and validates 6-digit verification codes |
 | `sync.py` | Weekly sync — re-checks all members, updates roles, DMs lapsed members |
