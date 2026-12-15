@@ -88,6 +88,10 @@ Fill in all values in `.env`:
 | `SMTP_USER` | Email account used to send verification codes |
 | `SMTP_PASSWORD` | Password or app password for the SMTP account |
 | `EMAIL_FROM` | The "from" address on verification emails (e.g. `noreply@bostondsa.org`) |
+| `MOD_LOG_CHANNEL_ID` | Optional. Mod channel where the bot posts failed verifications so someone can follow up. Blank = off |
+| `SUCCESS_CHANNEL_ID` | Optional. Channel for successful verifications. Blank = off |
+| `WELCOME_DM` | Optional. `1` DMs new people how to verify |
+| `VERIFICATION_CHANNEL_ID` | Optional. Links #verification in the welcome DM |
 
 For Gmail, use an [App Password](https://support.google.com/accounts/answer/185833) rather than your account password.
 

@@ -17,7 +17,7 @@ LAPSE_MESSAGE = (
     "Hi! Your Boston DSA membership no longer appears to be active, "
     "so your **DSA Member** role in the Boston DSA Discord has been removed.\n\n"
     "To rejoin as a DSA member, go to https://dsausa.org/join.\n\n"
-    "If you think this is a mistake, please re-verify with `/verify` or reach out to an organizer."
+    "If you think this is a mistake, please re-verify with `/verify` or message a mod."
 )
 
 
