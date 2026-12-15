@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 import mod_alerts
 from solidarity_tech import check_membership
 from database import add_member, deactivate_member, get_member, get_member_by_email, init_db
-from email_verification import generate_and_send, has_pending, pending_email, verify_code
+from email_verification import generate_and_send, has_pending, pending_email, send_linked_notice, verify_code
 from sync import run_sync
 
 load_dotenv()
@@ -105,20 +105,6 @@ async def verify(interaction: discord.Interaction, email: str):
         )
         return
 
-    existing_by_email = get_member_by_email(email)
-    if existing_by_email and existing_by_email["discord_id"] != discord_id:
-        await interaction.followup.send(
-            "That email is already linked to another Discord account. "
-            "If you think this is a mistake, please reach out to an organizer.",
-            ephemeral=True,
-        )
-        await tell_mods(
-            f"⚠️ {mod_alerts.who(interaction.user)} tried to verify with `{email}`, "
-            f"but that email is already linked to <@{existing_by_email['discord_id']}>. "
-            "Could be a second account or a typo. `/unlink` the old one if it's the same person."
-        )
-        return
-
     if has_pending(discord_id):
         await interaction.followup.send(
             "A verification code was already sent to your email. "
@@ -127,12 +113,23 @@ async def verify(interaction: discord.Interaction, email: str):
         )
         return
 
+    existing_by_email = get_member_by_email(email)
+    linked_elsewhere = existing_by_email and existing_by_email["discord_id"] != discord_id
+    if linked_elsewhere:
+        await tell_mods(
+            f"⚠️ {mod_alerts.who(interaction.user)} tried to verify with `{email}`, "
+            f"but that email is already linked to <@{existing_by_email['discord_id']}>. "
+            "Could be a second account or a typo. `/unlink` the old one if it's the same person."
+        )
+
     try:
-        await asyncio.to_thread(generate_and_send, discord_id, email)
+        # same reply either way, so this can't be used to check which emails are linked
+        send = send_linked_notice if linked_elsewhere else generate_and_send
+        await asyncio.to_thread(send, discord_id, email)
     except Exception as e:
         log.error(f"Failed to send verification email to discord_id={discord_id}: {type(e).__name__}")
         await interaction.followup.send(
-            "Failed to send the verification email. Please try again or contact an organizer.",
+            "Failed to send the verification email. Please try again or message a mod.",
             ephemeral=True,
         )
         await tell_mods(
@@ -192,7 +189,7 @@ async def confirm(interaction: discord.Interaction, code: str):
     if not is_member:
         await interaction.followup.send(
             "Your email was verified, but your DSA membership doesn't appear to be active. "
-            "If you think this is a mistake, please reach out to an organizer.",
+            "If you think this is a mistake, please message a mod.",
             ephemeral=True,
         )
         await tell_mods(
