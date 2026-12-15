@@ -61,6 +61,11 @@ def verify_code(discord_id: str, code: str) -> tuple[bool, str | None]:
     return True, email
 
 
+def pending_email(discord_id: str) -> str | None:
+    pending = _pending.get(discord_id)
+    return pending["email"] if pending else None
+
+
 def has_pending(discord_id: str) -> bool:
     pending = _pending.get(discord_id)
     if not pending:
